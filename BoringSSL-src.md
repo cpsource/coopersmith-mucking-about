@@ -1,0 +1,7 @@
+Yes, it's open source. The canonical home is Google's own git server, not GitHub: **boringssl.googlesource.com/boringssl**, with code review through their Gerrit instance (that's the `boringssl.googlesource.com` link one of the post-quantum results pointed at earlier).
+
+There is a GitHub presence — **github.com/google/boringssl** — but it's a **read-only mirror**. Development doesn't happen there: Google takes contributions through their Gerrit review system (with a CLA), not via GitHub pull requests or issues. So you can clone, read, and track it on GitHub, but you can't really participate through GitHub the way you would with a GitHub-native project.
+
+On licensing, it's the inherited OpenSSL patchwork rather than a single clean license: most of the code carries the OpenSSL/SSLeay license, Google's own contributions are mostly ISC-style, and there are bits under other permissive licenses (MIT, etc.). The repo's `LICENSE` file spells out which parts are which. All permissive, nothing copyleft.
+
+The one caveat is the one from before, not a licensing issue but a usage one: it's open source but explicitly *not* a supported general-purpose library. No tagged releases, no stable API, no versioning — Google develops it at head for their own consumers. So "open source and readable on GitHub," yes; "a dependency you can pin a version of and rely on like OpenSSL," no. That's exactly the gap AWS-LC set out to fill.
