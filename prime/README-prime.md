@@ -425,17 +425,19 @@ And the lifting only runs **downward**. The next hex digit up depends on the cro
 A natural attempt: shrink the candidate set with cheap shape heuristics. `narrow_low_bits.py` stacks the two this repo has already studied, on all 32768 low-16-bit pairs:
 
 1. **Popcount-balance filter** — reject pairs whose one-bit counts differ by more than 4, `|pc(p′) − pc(q′)| > 4`.
-2. **"1×1" gap score** — score each number by the [geometric gap model](#reparameterizing-the-bits-gaps-symbols-and-entropy-coding) (a gap of g zeros before a one has probability 2^−(g+1); a number's score is the product over its gaps), then rank pairs by score(p′)·score(q′).
+2. **"1×1" gap score** — score each number by the [geometric gap model](#reparameterizing-the-bits-gaps-symbols-and-entropy-coding) (a gap of g zeros before a one costs 2^−(g+1); the leading zero-run of r bits above the top set bit costs 2^−r), then rank pairs by score(p′)·score(q′).
 
 | step | result |
 |---|---|
 | start | 32768 pairs |
 | step 1 (balance filter) | 28764 kept (87.8%); true pair survives (pc 9 vs 11, |diff| 2) |
-| step 2 (gap ranking) | true pair ranks **16417 of 28764 — the 57th percentile** |
+| step 2 (gap score) | **uniform** — all 28764 survivors score 2⁻³² identically; ranks nothing |
 
-Neither helps, and the failure is structural, not a matter of a better threshold:
+Neither helps, and for *different* reasons — the second one is the subtle one:
 
-- **The balance filter never consults N.** It only trims lopsided *shapes*; the 12.2% it removes are rejected by a symmetric prior on candidates, not by anything tied to the target. As the [popcount section](#the-statistical-fact-pcn--bitsn2-independent-of-the-inputs) shows, pc(N) sets **no target popcount** for the factors, so there is nothing for the filter to aim at — it cannot prefer the right pairs.
-- **The gap score is a change of variables on a uniform distribution.** It reorders candidates by density but conserves total probability, so the true pair floats to a generic middle rank. The score resolves only **16 distinct levels** across 28764 pairs, and **7186 pairs share the true pair's exact score** — a ~7000-way tie the ranking cannot break.
+- **The balance filter never consults N.** It only trims lopsided *shapes*; the 12.2% it removes are rejected by a symmetric prior on candidates, not by anything tied to the target. As the [popcount section](#the-statistical-fact-pcn--bitsn2-independent-of-the-inputs) shows, pc(N) sets **no target popcount** for the factors, so there is nothing for the filter to aim at.
+- **The gap probability is uniform, so it ranks nothing.** Because the gap lengths (each internal gap g costs 2^−(g+1), the leading run r costs 2^−r) tile the whole m-bit field, their product is 2^−ᵐ for *every* pattern. So the "1×1 test" gives all survivors the identical score — it cannot prefer the true pair, and it cannot reject even the sparsest guess.
+
+That last point is worth dwelling on, because it is tempting to think a guess like p′ = `0x0001` *should* fail the 1×1 test — it is, after all, fifteen zeros and a single one. It does not: its gap probability is `2⁻¹⁶`, exactly the same as any typical-looking pattern. The feeling that `0x0001` is implausible is a statement about its **popcount** — one 1-bit is a wildly atypical *weight*, a tiny class of strings — not about the probability of that individual string. And popcount is step 1, which handles it directly: p′ = 1 forces q′ = N mod 2¹⁶ = `0xe6c7` (pc 10), so the pair has pc-diff 9 > 4 and is **rejected by the balance filter**, never reaching step 2. The gap test adds nothing the popcount test did not already say. (An earlier version of `narrow_low_bits.py` *appeared* to rank pairs here, with the true pair at a middling 57th percentile — but that was a bug: it dropped the leading zero-run, which wrongly handed sparse-high numbers like `0x0001` the maximum score. The corrected, normalized score is flat.)
 
 Two information-free heuristics compose to an information-free heuristic. The low-16-bit set stays at its full effective size 2¹⁵; the entropy floor is intact. It is the same conclusion as popcount, embedded primes, and whole-number primality: these are **global or modularly-silent** properties, and no stack of them manufactures the one thing an attack would need — a target tied to N.
