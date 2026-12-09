@@ -26,6 +26,17 @@ def main():
     n_low = rp.N & mask
 
     print(f"N is {rp.N.bit_length()} bits; p and q are {rp.BITS} bits each\n")
+    pq = rp.P * rp.Q
+    W = max(rp.N.bit_length(), pq.bit_length(), rp.BITS * 2)   # full width
+    nb = format(rp.N, f"0{W}b")
+    pb = format(pq, f"0{W}b")
+    row = 64
+    print(f"N and p*q in binary ({W} bits, 64 per row; p*q aligned under N):")
+    for i in range(0, W, row):
+        print(f"  N   {nb[i:i + row]}")
+        print(f"  pxq {pb[i:i + row]}")
+        print()
+    print(f"p * q == N : {pq == rp.N}\n")
     print(f"low {m} bits:")
     print(f"  p : {p_low}")
     print(f"      0b{p_low:0{m}b}")
