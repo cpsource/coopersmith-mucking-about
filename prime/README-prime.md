@@ -384,3 +384,28 @@ Running it the other way — clear the most-significant *set* bit each step (bin
 The structural difference: this tested only ~**504 values per run**, not 1024 — and that equals **popcount(p)**, because clearing the top *set* bit removes one 1-bit per step (~512 steps) while right-shift removes one position per step (1024 steps). So it visits fewer, sparser bit-lengths. Yet the count barely drops (9.5 vs 10.4): the PNT density 1/(m·ln2) is dominated by small m, and the thinned-out samples were mostly in the high-bit region where primes were rare anyway. The `…3, 2` tails still appear because the final clears land on tiny, prime-dense numbers.
 
 Same conclusion from both directions: no nested-prime structure — just background density at each size. Run #1's 17 and run #7's 5 are the high/low tail noise, like run #3 was for the right-shift.
+
+## Dropping a middle bit — and an artifact that looks like structure
+
+Splice out the middle bit of the binary string each step (keeps the MSB, so bit-length drops by 1 → ~1024 steps). Same 10 primes:
+
+| scheme | # tested | odd fraction | mean primes |
+|---|---|---|---|
+| right-shift (drop low bit) | 1024 | 51% | 10.4 |
+| high-bit drop | ~512 | 100% | 9.5 |
+| **middle-bit drop** | 1024 | **100%** | **18.2** |
+
+Per-run middle-drop counts: [18, 14, 17, 17, 19, 15, 24, 21, 18, 19].
+
+The count nearly doubled — and it's an artifact of the operation, not structure in p. Two independent knobs set the expected count: how many bit-lengths you sample, and what fraction are odd (odd numbers are ~2× as likely to be prime, since all evens > 2 are composite). Middle-drop maxes both:
+
+- **Low bit never touched.** The middle index is always ≥ 1, so only interior bits are spliced out; p's bit 0 (= 1, p odd) survives every step → **every value is odd** (1024/1024, verified). Density doubles: ~1/(m·ln2) → ~2/(m·ln2).
+- **Still samples all 1024 bit-lengths.**
+
+So expected ≈ Σ 2/(m·ln2) ≈ 21.6 (observed 18.2, under from small-m edge effects). One formula explains all three schemes — **(sampling fraction) × (oddness factor) × 10.8**:
+
+- right-shift: full sampling × 1× (dropped low bit randomizes parity, 51% odd) → ~10.8 (got 10.4)
+- high-bit drop: 100% odd (2×) but ~512 values / half sampling (removes a *set* bit each step) → 2 × ½ ≈ ~10.8 (got 9.5)
+- middle-drop: 100% odd (2×) × full sampling → ~21.6 (got 18.2)
+
+The lesson is the sharpest in the series: an effect that *looks* like structure (18 vs 10) dissolves into a mundane cause — oddness — on inspection. It's a property of the transformation, not of p. Restrict all three schemes to odd values and they return to ~21. Still no nested-prime structure; just bookkeeping about which residues were kept.
