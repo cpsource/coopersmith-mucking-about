@@ -409,3 +409,33 @@ So expected ≈ Σ 2/(m·ln2) ≈ 21.6 (observed 18.2, under from small-m edge e
 - middle-drop: 100% odd (2×) × full sampling → ~21.6 (got 18.2)
 
 The lesson is the sharpest in the series: an effect that *looks* like structure (18 vs 10) dissolves into a mundane cause — oddness — on inspection. It's a property of the transformation, not of p. Restrict all three schemes to odd values and they return to ~21. Still no nested-prime structure; just bookkeeping about which residues were kept.
+
+# The low bits of N, and whether any heuristic narrows the factors
+
+`gen_params.py` builds a 1024-bit N = p·q (512-bit p, q) and writes it as `rsa_params.py`; `low_bits.py` dumps N against p·q in binary and confirms they match bit-for-bit.
+
+## N fixes a *relationship* between the low bits of p and q, not their values
+
+`low_from_n.py` makes the point from N alone. Write p = p_low + 2ᵐ·p_hi, q = q_low + 2ᵐ·q_hi. Then N ≡ p_low·q_low (mod 2ᵐ), so **pick any odd guess p′ for the low m bits of p and q′ is forced**: q′ = N·p′⁻¹ (mod 2ᵐ), and p′·q′ ≡ N (mod 2ᵐ) holds automatically (p_low is odd and hence invertible mod 2ᵐ because p is an odd prime). Every odd p′ works, so there are exactly **2^(m−1)** valid (p′, q′) pairs, and the real one is just one of them. For m = 16 that is 32768 pairs all consistent with N mod 2¹⁶ = `0xe6c7`; N cannot pick its own factors out of them.
+
+And the lifting only runs **downward**. The next hex digit up depends on the cross terms p_low·q_hi + q_low·p_hi, i.e. on the *secret* high bits — so the digit above the known window is `known + X (mod 16)` for a full unknown digit X ∈ 0..15, not a known value plus a carry bit. (Concretely, for this N the true low-16 product `0x68bb·0xef65 = 0x61efe6c7` spills `0xf` into the 5th digit, the cross terms add `0xa`, and `(0xf+0xa) mod 16 = 0x9` = N's 5th digit — but you only recover the `0xa` if you already know p_hi, q_hi.) This is the same wall as [the carry-guessing analysis](#guessing-the-carries): a change of variables never gets under the entropy floor.
+
+## Can stacking popcount + gap heuristics prune the 2^(m−1) pairs?
+
+A natural attempt: shrink the candidate set with cheap shape heuristics. `narrow_low_bits.py` stacks the two this repo has already studied, on all 32768 low-16-bit pairs:
+
+1. **Popcount-balance filter** — reject pairs whose one-bit counts differ by more than 4, `|pc(p′) − pc(q′)| > 4`.
+2. **"1×1" gap score** — score each number by the [geometric gap model](#reparameterizing-the-bits-gaps-symbols-and-entropy-coding) (a gap of g zeros before a one has probability 2^−(g+1); a number's score is the product over its gaps), then rank pairs by score(p′)·score(q′).
+
+| step | result |
+|---|---|
+| start | 32768 pairs |
+| step 1 (balance filter) | 28764 kept (87.8%); true pair survives (pc 9 vs 11, |diff| 2) |
+| step 2 (gap ranking) | true pair ranks **16417 of 28764 — the 57th percentile** |
+
+Neither helps, and the failure is structural, not a matter of a better threshold:
+
+- **The balance filter never consults N.** It only trims lopsided *shapes*; the 12.2% it removes are rejected by a symmetric prior on candidates, not by anything tied to the target. As the [popcount section](#the-statistical-fact-pcn--bitsn2-independent-of-the-inputs) shows, pc(N) sets **no target popcount** for the factors, so there is nothing for the filter to aim at — it cannot prefer the right pairs.
+- **The gap score is a change of variables on a uniform distribution.** It reorders candidates by density but conserves total probability, so the true pair floats to a generic middle rank. The score resolves only **16 distinct levels** across 28764 pairs, and **7186 pairs share the true pair's exact score** — a ~7000-way tie the ranking cannot break.
+
+Two information-free heuristics compose to an information-free heuristic. The low-16-bit set stays at its full effective size 2¹⁵; the entropy floor is intact. It is the same conclusion as popcount, embedded primes, and whole-number primality: these are **global or modularly-silent** properties, and no stack of them manufactures the one thing an attack would need — a target tied to N.
