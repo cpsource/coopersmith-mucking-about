@@ -441,3 +441,28 @@ Neither helps, and for *different* reasons — the second one is the subtle one:
 That last point is worth dwelling on, because it is tempting to think a guess like p′ = `0x0001` *should* fail the 1×1 test — it is, after all, fifteen zeros and a single one. It does not: its gap probability is `2⁻¹⁶`, exactly the same as any typical-looking pattern. The feeling that `0x0001` is implausible is a statement about its **popcount** — one 1-bit is a wildly atypical *weight*, a tiny class of strings — not about the probability of that individual string. And popcount is step 1, which handles it directly: p′ = 1 forces q′ = N mod 2¹⁶ = `0xe6c7` (pc 10), so the pair has pc-diff 9 > 4 and is **rejected by the balance filter**, never reaching step 2. The gap test adds nothing the popcount test did not already say. (An earlier version of `narrow_low_bits.py` *appeared* to rank pairs here, with the true pair at a middling 57th percentile — but that was a bug: it dropped the leading zero-run, which wrongly handed sparse-high numbers like `0x0001` the maximum score. The corrected, normalized score is flat.)
 
 Two information-free heuristics compose to an information-free heuristic. The low-16-bit set stays at its full effective size 2¹⁵; the entropy floor is intact. It is the same conclusion as popcount, embedded primes, and whole-number primality: these are **global or modularly-silent** properties, and no stack of them manufactures the one thing an attack would need — a target tied to N.
+
+## Gap frequencies are geometric, but the whole-number score is flat
+
+It is worth separating two claims that sound contradictory. The *individual* gap patterns are **not** uniform — across the 28764 survivors, a gap of g (the pattern `1` `0`×g `1`) appears at the geometric rate 2^−(g+1):
+
+| pattern | gap g | observed freq | geometric 2^−(g+1) |
+|---|---|---|---|
+| `11` | 0 | 0.583 | 0.500 |
+| `101` | 1 | 0.224 | 0.250 |
+| `1001` | 2 | 0.105 | 0.125 |
+| `10001` | 3 | 0.049 | 0.0625 |
+| `100001` | 4 | 0.022 | 0.031 |
+
+So `101` really is ~2× as common as `1001`, ~2× `10001`, etc. (The mild excess of short gaps over 2^−(g+1) is the fixed-16-bit-window edge effect — a short field cannot hold many long gaps.) Yet every *whole* candidate scores the identical 2⁻ᵐ, because the lengths tile the field: a number of common short gaps simply has *more* gaps, and a number with a rare long gap has *fewer*, so ∏ 2^−(gᵢ+1) = 2^−Σ(gᵢ+1) = 2⁻ᵐ regardless. The per-symbol skew is exactly cancelled by the symbol count — [the source-coding identity](#reparameterizing-the-bits-gaps-symbols-and-entropy-coding) again.
+
+**And the real answer is an ordinary draw.** Pooling the true low-16 bits of p (`0x68bb`) and q (`0xef65`) gives only 20 internal gaps, so expect noise, but the mix tracks the prediction:
+
+| gap g | its freq (n=20) | geometric |
+|---|---|---|
+| 0 | 0.600 | 0.500 |
+| 1 | 0.300 | 0.250 |
+| 2 | 0.050 | 0.125 |
+| 3 | 0.050 | 0.0625 |
+
+Right ordering, each value within one-pattern (~0.05) sampling error. The true pair's whole-number gap score is 2⁻³² — identical to all 28764 survivors. That is the attacker's problem stated as a measurement: the genuine factors do not sit at a peak of the gap distribution or anywhere special in it. They are as geometric-looking as the law requires and no more, so there is no "most-plausible" candidate to bet on — every survivor is exactly as plausible as the real one.
