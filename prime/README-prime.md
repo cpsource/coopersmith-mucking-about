@@ -361,3 +361,26 @@ Generate a random 1024-bit prime, right-shift one bit at a time (drop the low bi
 The count sits at ~10 every run, matching the heuristic **Σ 1/(m·ln2) ≈ 10.8** over m = 1…1024 — the PNT density summed over every bit-length the shift passes through. It's independent of the start being prime (any 1024-bit start averages the same). The spread 6–15 is just Poisson(10.8) noise (sd ≈ 3.3). Every run tops at 1024 (= p itself) and bottoms at `…3, 2` (primes are dense among tiny numbers); the middle is random scatter, thinning toward high bit-lengths. Binary right-truncatable depth was 1 every time.
 
 **Conclusion:** shifting a prime right just lops off low bits to make an unrelated shorter number. The ~10 primes per sweep are ordinary background density, reproducible and start-independent. There is no "primes nested in primes" structure at 1024 bits — the only meaningful prime is p itself. Embedded/substring primes join popcount and whole-number primality in the "base-dependent or global, no traction" bucket.
+
+## The mirror: dropping the highest-order bit
+
+Running it the other way — clear the most-significant *set* bit each step (binary left-truncation) instead of shifting off the low bit — on the same 10 primes:
+
+| run | # tested | # primes | bit-lengths that were prime (1024 = p itself) |
+|---|---|---|---|
+| 1 | 518 | 17 | 1024, 758, 656, 239, 237, 180, 172, 160, 104, 81, 47, 16, 11, 8, 6, 4, 2 |
+| 2 | 490 | 7 | 1024, 625, 362, 115, 57, 19, 13 |
+| 3 | 515 | 13 | 1024, 636, 572, 178, 102, 52, 18, 15, 10, 9, 5, 3, 2 |
+| 4 | 510 | 10 | 1024, 100, 66, 27, 14, 9, 7, 5, 3, 2 |
+| 5 | 514 | 11 | 1024, 373, 350, 32, 31, 30, 27, 10, 6, 4, 2 |
+| 6 | 490 | 6 | 1024, 77, 65, 18, 8, 2 |
+| 7 | 502 | 5 | 1024, 28, 16, 8, 3 |
+| 8 | 502 | 7 | 1024, 797, 418, 17, 16, 8, 3 |
+| 9 | 508 | 9 | 1024, 654, 637, 70, 10, 6, 5, 4, 3 |
+| 10 | 494 | 10 | 1024, 436, 421, 185, 72, 50, 47, 42, 7, 2 |
+
+**# primes per run: [17, 7, 13, 10, 11, 6, 5, 7, 9, 10] — mean 9.5** (right-shift was mean 10.4).
+
+The structural difference: this tested only ~**504 values per run**, not 1024 — and that equals **popcount(p)**, because clearing the top *set* bit removes one 1-bit per step (~512 steps) while right-shift removes one position per step (1024 steps). So it visits fewer, sparser bit-lengths. Yet the count barely drops (9.5 vs 10.4): the PNT density 1/(m·ln2) is dominated by small m, and the thinned-out samples were mostly in the high-bit region where primes were rare anyway. The `…3, 2` tails still appear because the final clears land on tiny, prime-dense numbers.
+
+Same conclusion from both directions: no nested-prime structure — just background density at each size. Run #1's 17 and run #7's 5 are the high/low tail noise, like run #3 was for the right-shift.
