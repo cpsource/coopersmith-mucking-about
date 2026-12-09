@@ -69,3 +69,34 @@ n = 3317044064679887385961981 = 662774419 * 5006300429537123  (composite)
 ```
 
 Each number fools the fixed checker whose base set it targets, while the random-base checker catches all of them. These are the documented worst cases for small fixed sets; "Prime and Prejudice" generalizes the construction to any chosen base set and to cryptographic sizes.
+
+## Do the small numbers have to be prime?
+
+Small primes show up in two roles. In neither is primality actually *required*.
+
+- **Trial-division divisors.** Dividing a candidate by 4 is pointless — anything divisible by 4 is already caught by 2, and anything divisible by 9 by 3. Every composite divisor is redundant because its prime factors are already in the list. Using primes is an efficiency choice, not a correctness one. OpenSSL and AWS-LC both trial-divide by a table of small primes for exactly this reason.
+- **Miller–Rabin bases.** Any integer in [2, n−2] is a valid base. The random-base test (what libcrypto does) draws bases from the whole range, so most are composite — fine, the ¾-witness guarantee holds for every base. The "first k primes" sets used by fixed deterministic checkers (OEIS A014233) are just a convention; primes are the canonical choice and happen to be non-squares (see below).
+
+So the small primes everywhere here are convention and efficiency, not a rule.
+
+## Are perfect-square bases avoided?
+
+A perfect-square base *is* a weaker witness, but no mainstream library avoids them explicitly — and it doesn't need to.
+
+**Why squares are weak.** If a = b², then a's Miller–Rabin sequence is b's sequence squared, so a is a liar whenever b lands on ±1. A square base inherits b's liars and can only do worse, never better — strictly less information than testing b. Measured over all coprime bases (`python3 -c` against the `mr_demo` helpers), integer-square bases are strong liars about twice as often as random ones:
+
+| n | liar rate, all bases | liar rate, square bases |
+|---|---|---|
+| 1729 | 12.4% | 50.0% |
+| 2047 | 12.4% | 25.6% |
+| 2821 | 12.4% | 50.0% |
+| 25326001 | 10.0% | 20.1% |
+| 49141 | 18.8% | 27.9% |
+
+**Why no one filters them out.**
+
+1. *Random sampling makes it moot.* Bases are drawn randomly from [2, n−2]; perfect squares have density 1/√n, so for an RSA-size n a random base is essentially never an integer square. The bad case doesn't occur.
+2. *It wouldn't break the bound anyway.* The ≤¼ liar bound per round holds over all bases; squares being overrepresented among liars is a constant-factor nuisance inside that bound, not a hole in it. 64 random rounds still give 4⁻⁶⁴.
+3. *The convention sidesteps it for free.* Fixed deterministic sets use prime bases, which are automatically non-squares, so the issue never arises there either.
+
+"Avoided" is the wrong frame: libcrypto never *selects* squares (random bases + prime-only fixed sets), so there's no avoidance code. The rule only bites if you hand-pick a deterministic base set yourself — then skip squares like 4 or 9.
