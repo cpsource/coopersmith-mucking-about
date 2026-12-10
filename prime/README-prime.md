@@ -479,3 +479,19 @@ The reason is structural. The fit score is computed from a candidate's own bits 
 So why not relax from top-1 to **"keep the top 50% by fit"** and at least halve the trials? Because the cut discards the answer as often as it keeps it. Over 40 random (p, q) pairs, the true pair's fit-percentile is essentially uniform (mean **48.4%**, values from 1% to 98%), so it lands in the kept half only **21/35 ≈ 60%** of the time — a coin flip. A target-independent score trades set size against hit probability one-for-one: keep fraction f and you retain the true pair with probability f, so the expected trials to *certainly* find it stay at (|S|+1)/2 — exactly scanning in arbitrary order, no gain. Worse, the balance filter (step 1) is itself target-independent and so **drops the true pair outright in ~12% of trials** (5/40) — it keeps 87.8% of candidates and the true pair, being typical, survives at that same rate.
 
 **The general law:** a filter or ranking shrinks the search only if it is *correlated with the target*. Every statistic in this file — popcount, gaps, geometric fit — is a property of the candidate alone, uncorrelated with which pair actually divides N, so each one either does nothing (flat score) or reshuffles at the cost of a matching drop in hit rate (any non-flat score). The lone target-correlated constraint, `p′·q′ ≡ N (mod 2ᵐ)`, is spent the moment you enumerate the survivors. There is no second one to find — that is the entropy floor, one more time.
+
+### Scaling to 24 bits: nothing narrows, and the filter gets worse
+
+Re-running `oneshot_fit.py 24` moves everything up by a factor of 2⁸ and changes no conclusion:
+
+| | 16 bits | 24 bits |
+|---|---|---|
+| candidate pairs (2^(m−1)) | 32,768 | 8,388,608 |
+| survivors after balance filter | 28,764 (87.8%) | 6,662,126 (79.4%) |
+| top-1 fit pick is the true pair? | no | no |
+| true pair's fit-rank | 30th pct | 50.3rd pct (3,350,045 / 6,662,126) |
+| candidates fitting ≥ as well | 8,712 | 3,352,726 |
+
+The true low-24-bit factors are `0x9768bb / 0xd5ef65` (low 16 bits still `0x68bb / 0xef65`, as they must be). The 1-shot pick is wrong and the true pair sits dead-center by fit, with 3.35 million candidates fitting at least as well.
+
+The one number that moves is the balance filter's own false-negative rate, and it moves the *wrong* way. Popcount spread grows like √m, so `pc(p′) − pc(q′)` has standard deviation ≈ 2.8 at 16 bits but ≈ 3.5 at 24, while the `≤ 4` window is fixed. So the filter keeps fewer candidates as the width grows (87.8% → 79.4%), which means it drops the true pair *more* often — from ~12% at 16 bits to ~20% at 24. A fixed-window, target-independent filter doesn't just fail to help at scale; it deletes the answer at an increasing rate.
