@@ -466,3 +466,16 @@ So `101` really is ~2× as common as `1001`, ~2× `10001`, etc. (The mild excess
 | 3 | 0.050 | 0.0625 |
 
 Right ordering, each value within one-pattern (~0.05) sampling error. The true pair's whole-number gap score is 2⁻³² — identical to all 28764 survivors. That is the attacker's problem stated as a measurement: the genuine factors do not sit at a peak of the gap distribution or anywhere special in it. They are as geometric-looking as the law requires and no more, so there is no "most-plausible" candidate to bet on — every survivor is exactly as plausible as the real one.
+
+## You can't "1-shot" it, and keeping the top-k doesn't reduce the work
+
+`oneshot_fit.py`. If the flat *probability* won't rank candidates, a tempting move (borrowed from how one picks among LLM samples) is to score each pair by **goodness-of-fit** to the geometric law — the L2 distance between its gap histogram and 2^−(g+1) — then take the single best-fitting pair as a "1-shot" guess. Unlike the probability, this score *does* vary across candidates. It just points at the wrong thing:
+
+- **Top-1 pick** (closest fit to geometric): `p′=0x4325, q′=0xd47b` — **not** the true pair.
+- **True pair**: rank **8643 of 28764 (30th percentile)**; **8712** candidates fit at least as well.
+
+The reason is structural. The fit score is computed from a candidate's own bits and **never consults N**, so it is independent of factorhood — and the true factors are a random draw, not the most-textbook-geometric number, so they land mid-pack. Any score you invent to break the flat-probability tie has this defect: the only quantity correlated with the answer is `p′·q′ ≡ N (mod 2ᵐ)`, and every survivor already satisfies it exactly. N is saturated; whatever you add next is noise with respect to the target.
+
+So why not relax from top-1 to **"keep the top 50% by fit"** and at least halve the trials? Because the cut discards the answer as often as it keeps it. Over 40 random (p, q) pairs, the true pair's fit-percentile is essentially uniform (mean **48.4%**, values from 1% to 98%), so it lands in the kept half only **21/35 ≈ 60%** of the time — a coin flip. A target-independent score trades set size against hit probability one-for-one: keep fraction f and you retain the true pair with probability f, so the expected trials to *certainly* find it stay at (|S|+1)/2 — exactly scanning in arbitrary order, no gain. Worse, the balance filter (step 1) is itself target-independent and so **drops the true pair outright in ~12% of trials** (5/40) — it keeps 87.8% of candidates and the true pair, being typical, survives at that same rate.
+
+**The general law:** a filter or ranking shrinks the search only if it is *correlated with the target*. Every statistic in this file — popcount, gaps, geometric fit — is a property of the candidate alone, uncorrelated with which pair actually divides N, so each one either does nothing (flat score) or reshuffles at the cost of a matching drop in hit rate (any non-flat score). The lone target-correlated constraint, `p′·q′ ≡ N (mod 2ᵐ)`, is spent the moment you enumerate the survivors. There is no second one to find — that is the entropy floor, one more time.
